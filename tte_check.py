@@ -2,6 +2,7 @@
 """Inspect embedded digital signatures in PDF files."""
 from __future__ import annotations
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def inspect_pdf(path: Path) -> tuple[int, list[dict[str, object]]]:
                     "cryptographic_validity": bool(status.valid),
                     "certificate_trusted": bool(status.trusted),
                     "coverage": str(status.coverage),
-                    "summary": status.summary,
+                    "summary": str(status.summary()),
                 })
             return 0, results
     except Exception as exc:  # malformed, encrypted, or unsupported PDFs
@@ -44,6 +45,7 @@ def inspect_pdf(path: Path) -> tuple[int, list[dict[str, object]]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Periksa tanda tangan elektronik tertanam pada PDF.")
     parser.add_argument("file", type=Path, help="file PDF yang akan diperiksa")
+    parser.add_argument("--json", action="store_true", help="keluarkan hasil sebagai JSON")
     args = parser.parse_args()
     if not args.file.is_file():
         print(f"File tidak ditemukan: {args.file}", file=sys.stderr)
@@ -53,7 +55,18 @@ def main() -> int:
         return 2
     code, signatures = inspect_pdf(args.file)
     if code:
+        if args.json:
+            print(json.dumps({"file": str(args.file), "error": "Gagal membaca PDF."}, ensure_ascii=False))
         return code
+    if args.json:
+        print(json.dumps({
+            "file": str(args.file),
+            "signature_found": bool(signatures),
+            "signature_count": len(signatures),
+            "signatures": signatures,
+            "note": "Waktu berasal dari klaim dokumen; sertifikat tepercaya memerlukan trust store. Bukan penetapan legalitas atau status PSrE.",
+        }, ensure_ascii=False, indent=2))
+        return 0 if signatures else 1
     if not signatures:
         print("Tanda tangan tertanam: tidak ditemukan")
         return 1
