@@ -34,6 +34,8 @@ python tte_check.py surat.pdf
 ./tte-check.sh surat.pdf
 python tte_check.py --json surat.pdf
 ./tte-check.sh --json surat.pdf
+python tte_check.py dokumen-a.pdf dokumen-b.pdf
+./tte-check.sh --json dokumen-a.pdf dokumen-b.pdf
 ```
 
 Tambahkan `--json` untuk keluaran JSON yang mudah dibaca program lain. Opsi ini bisa ditulis sebelum atau sesudah nama file. Contoh ringkas:
@@ -47,7 +49,9 @@ Tambahkan `--json` untuk keluaran JSON yang mudah dibaca program lain. Opsi ini 
 }
 ```
 
-JSON menyertakan detail tanda tangan yang sama seperti keluaran terminal, beserta catatan batasan. Kode keluar tetap `0` bila tanda tangan ditemukan, `1` bila tidak ditemukan, dan `2` bila file gagal diproses.
+JSON menyertakan array `results`, satu objek untuk setiap file, beserta catatan batasan. Pemeriksaan batch terus berjalan jika satu file gagal, sehingga hasil file lain tetap tersedia.
+
+**Kode keluar:** `0` bila semua file berhasil dibaca dan bertanda tangan; `1` bila setidaknya satu file berhasil dibaca tetapi tidak bertanda tangan (dan tidak ada file gagal); `2` bila setidaknya satu file hilang, bukan PDF, atau gagal dibaca. Jika ada kegagalan, `2` berlaku walau ada file lain tanpa tanda tangan.
 
 Contoh keluaran bila tanda tangan ditemukan:
 
