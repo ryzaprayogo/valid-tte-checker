@@ -72,7 +72,7 @@ class CliTests(unittest.TestCase):
             make_pdf(path)
             run = subprocess.run([sys.executable, str(CLI), "--json", str(path)], text=True, capture_output=True)
             self.assertEqual(run.returncode, 1, run.stderr)
-            result = json.loads(run.stdout)
+            result = json.loads(run.stdout)["results"][0]
             self.assertFalse(result["signature_found"])
             self.assertEqual(result["signature_count"], 0)
             self.assertEqual(result["signatures"], [])
@@ -83,10 +83,35 @@ class CliTests(unittest.TestCase):
             make_signed_pdf(path, Path(tmp))
             run = subprocess.run([sys.executable, str(CLI), str(path), "--json"], text=True, capture_output=True)
             self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
-            result = json.loads(run.stdout)
+            result = json.loads(run.stdout)["results"][0]
             self.assertTrue(result["signature_found"])
             self.assertEqual(result["signature_count"], 1)
             self.assertTrue(result["signatures"][0]["cryptographic_validity"])
+
+    def test_batch_signed_and_unsigned_json_keeps_both_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            signed = Path(tmp) / "signed.pdf"
+            unsigned = Path(tmp) / "unsigned.pdf"
+            make_signed_pdf(signed, Path(tmp))
+            make_pdf(unsigned)
+            run = subprocess.run([sys.executable, str(CLI), "--json", str(signed), str(unsigned)],
+                                 text=True, capture_output=True)
+            self.assertEqual(run.returncode, 1, run.stderr + run.stdout)
+            results = json.loads(run.stdout)["results"]
+            self.assertEqual(len(results), 2)
+            self.assertTrue(results[0]["signature_found"])
+            self.assertFalse(results[1]["signature_found"])
+
+    def test_batch_keeps_valid_result_when_another_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            unsigned = Path(tmp) / "unsigned.pdf"
+            make_pdf(unsigned)
+            missing = Path(tmp) / "missing.pdf"
+            run = subprocess.run([sys.executable, str(CLI), str(unsigned), str(missing)],
+                                 text=True, capture_output=True)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("tidak ditemukan", run.stdout)
+            self.assertIn("File tidak ditemukan", run.stdout)
 
 
 if __name__ == "__main__":
