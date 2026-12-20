@@ -1,5 +1,5 @@
 import datetime as dt
-import os
+import json
 import subprocess
 import sys
 import tempfile
@@ -65,6 +65,28 @@ class CliTests(unittest.TestCase):
             self.assertIn("Signer Uji Sintetis", run.stdout)
             self.assertIn("Sertifikat tepercaya: False", run.stdout)
             self.assertIn("Validitas kriptografis: True", run.stdout)
+
+    def test_json_output_is_machine_readable_for_unsigned_pdf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "unsigned.pdf"
+            make_pdf(path)
+            run = subprocess.run([sys.executable, str(CLI), "--json", str(path)], text=True, capture_output=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
+            result = json.loads(run.stdout)
+            self.assertFalse(result["signature_found"])
+            self.assertEqual(result["signature_count"], 0)
+            self.assertEqual(result["signatures"], [])
+
+    def test_json_output_contains_signature_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "signed.pdf"
+            make_signed_pdf(path, Path(tmp))
+            run = subprocess.run([sys.executable, str(CLI), str(path), "--json"], text=True, capture_output=True)
+            self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+            result = json.loads(run.stdout)
+            self.assertTrue(result["signature_found"])
+            self.assertEqual(result["signature_count"], 1)
+            self.assertTrue(result["signatures"][0]["cryptographic_validity"])
 
 
 if __name__ == "__main__":
