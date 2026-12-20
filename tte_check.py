@@ -44,45 +44,51 @@ def inspect_pdf(path: Path) -> tuple[int, list[dict[str, object]]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Periksa tanda tangan elektronik tertanam pada PDF.")
-    parser.add_argument("file", type=Path, help="file PDF yang akan diperiksa")
+    parser.add_argument("files", type=Path, nargs="+", help="satu atau beberapa file PDF")
     parser.add_argument("--json", action="store_true", help="keluarkan hasil sebagai JSON")
     args = parser.parse_args()
-    if not args.file.is_file():
-        print(f"File tidak ditemukan: {args.file}", file=sys.stderr)
-        return 2
-    if args.file.suffix.lower() != ".pdf":
-        print("Format belum didukung. Saat ini hanya PDF.", file=sys.stderr)
-        return 2
-    code, signatures = inspect_pdf(args.file)
-    if code:
-        if args.json:
-            print(json.dumps({"file": str(args.file), "error": "Gagal membaca PDF."}, ensure_ascii=False))
-        return code
+    results = []
+    for path in args.files:
+        if not path.is_file():
+            results.append({"file": str(path), "error": "File tidak ditemukan."})
+        elif path.suffix.lower() != ".pdf":
+            results.append({"file": str(path), "error": "Format belum didukung. Saat ini hanya PDF."})
+        else:
+            code, signatures = inspect_pdf(path)
+            if code:
+                results.append({"file": str(path), "error": "Gagal membaca PDF."})
+            else:
+                results.append({"file": str(path), "signature_found": bool(signatures),
+                                "signature_count": len(signatures), "signatures": signatures})
+    has_errors = any("error" in result for result in results)
+    has_unsigned = any(result.get("signature_found") is False for result in results)
     if args.json:
         print(json.dumps({
-            "file": str(args.file),
-            "signature_found": bool(signatures),
-            "signature_count": len(signatures),
-            "signatures": signatures,
+            "results": results,
             "note": "Waktu berasal dari klaim dokumen; sertifikat tepercaya memerlukan trust store. Bukan penetapan legalitas atau status PSrE.",
         }, ensure_ascii=False, indent=2))
-        return 0 if signatures else 1
-    if not signatures:
-        print("Tanda tangan tertanam: tidak ditemukan")
-        return 1
-    print(f"Tanda tangan tertanam: ditemukan ({len(signatures)})")
-    for index, item in enumerate(signatures, 1):
-        print(f"\nTanda tangan #{index}")
-        for label, key in (("Kolom", "field"), ("Penandatangan (sertifikat)", "signer"),
-                           ("Waktu yang dicantumkan", "signed_at"), ("Format", "format"),
-                           ("Digest", "digest"), ("Integritas byte", "integrity"),
-                           ("Validitas kriptografis", "cryptographic_validity"),
-                           ("Sertifikat tepercaya", "certificate_trusted"),
-                           ("Cakupan dokumen", "coverage"), ("Ringkasan", "summary")):
-            print(f"{label}: {item[key]}")
-    print("\nCatatan: waktu berasal dari klaim dokumen; kepercayaan sertifikat memerlukan trust store yang sesuai.")
-    print("Hasil ini bukan penetapan keabsahan hukum atau status PSrE.")
-    return 0
+        return 2 if has_errors else (1 if has_unsigned else 0)
+    for result in results:
+        print(f"\n📄 {result['file']}")
+        if "error" in result:
+            print(f"Gagal: {result['error']}")
+            continue
+        signatures = result["signatures"]
+        if not signatures:
+            print("Tanda tangan tertanam: tidak ditemukan")
+            continue
+        print(f"Tanda tangan tertanam: ditemukan ({len(signatures)})")
+        for index, item in enumerate(signatures, 1):
+            print(f"\nTanda tangan #{index}")
+            for label, key in (("Kolom", "field"), ("Penandatangan (sertifikat)", "signer"),
+                               ("Waktu yang dicantumkan", "signed_at"), ("Format", "format"),
+                               ("Digest", "digest"), ("Integritas byte", "integrity"),
+                               ("Validitas kriptografis", "cryptographic_validity"),
+                               ("Sertifikat tepercaya", "certificate_trusted"),
+                               ("Cakupan dokumen", "coverage"), ("Ringkasan", "summary")):
+                print(f"{label}: {item[key]}")
+    print("\nCatatan: waktu berasal dari klaim dokumen; hasil bukan penetapan legalitas atau status PSrE.")
+    return 2 if has_errors else (1 if has_unsigned else 0)
 
 if __name__ == "__main__":
     raise SystemExit(main())
