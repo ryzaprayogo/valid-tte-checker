@@ -32,7 +32,22 @@ Pada Windows, gunakan cara manual; berkas `.sh` ditujukan untuk Linux/macOS atau
 ```sh
 python tte_check.py surat.pdf
 ./tte-check.sh surat.pdf
+python tte_check.py --json surat.pdf
+./tte-check.sh --json surat.pdf
 ```
+
+Tambahkan `--json` untuk keluaran JSON yang mudah dibaca program lain. Opsi ini bisa ditulis sebelum atau sesudah nama file. Contoh ringkas:
+
+```json
+{
+  "file": "surat.pdf",
+  "signature_found": true,
+  "signature_count": 1,
+  "signatures": [{ "signer": "Common Name: Contoh Penandatangan", "cryptographic_validity": true, "certificate_trusted": false }]
+}
+```
+
+JSON menyertakan detail tanda tangan yang sama seperti keluaran terminal, beserta catatan batasan. Kode keluar tetap `0` bila tanda tangan ditemukan, `1` bila tidak ditemukan, dan `2` bila file gagal diproses.
 
 Contoh keluaran bila tanda tangan ditemukan:
 
